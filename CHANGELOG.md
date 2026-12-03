@@ -6,6 +6,10 @@
 
 -   `collapseFolders: false` now creates one folder per URL path segment, named without a leading slash (e.g. `orders` instead of `/orders`), so a request lands in the same folder on every conversion. This changes import output for users who turn collapsing off. The default (`collapseFolders: true`) is unchanged.
 
+### Fixed
+
+-   `Pass Through` and custom (`x-*`) security schemes no longer emit `auth.type: null`, which made the generated collection fail v2.1 schema validation. Requests secured by an unmapped scheme now inherit No Auth and get the header or query parameter the scheme declares under `describedBy`.
+
 ## [v1.0.1] - 2026-10-28
 
 ## [v1.0.0] - 2025-03-10
