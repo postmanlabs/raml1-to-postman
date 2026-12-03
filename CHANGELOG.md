@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [v1.1.0] - 2026-12-03
+
+### Changed
+
+-   `collapseFolders: false` now creates one folder per URL path segment, named without a leading slash (e.g. `orders` instead of `/orders`), so a request lands in the same folder on every conversion. This changes import output for users who turn collapsing off. The default (`collapseFolders: true`) is unchanged.
+
+### Fixed
+
+-   `Pass Through` and custom (`x-*`) security schemes no longer emit `auth.type: null`, which made the generated collection fail v2.1 schema validation. Requests secured by an unmapped scheme now inherit No Auth and get the header or query parameter the scheme declares under `describedBy`.
+
 ## [v1.0.1] - 2026-10-28
 
 ## [v1.0.0] - 2025-03-10
@@ -85,7 +95,9 @@ Newer releases follow the [Keep a Changelog](https://keepachangelog.com/en/1.0.0
 
 -   Base release
 
-[Unreleased]: https://github.com/postmanlabs/raml1-to-postman/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/postmanlabs/raml1-to-postman/compare/v1.1.0...HEAD
+
+[v1.1.0]: https://github.com/postmanlabs/raml1-to-postman/compare/v1.0.1...v1.1.0
 
 [v1.0.1]: https://github.com/postmanlabs/raml1-to-postman/compare/v1.0.0...v1.0.1
 
