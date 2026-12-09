@@ -496,12 +496,61 @@ describe('helper functions', function() {
           ]
         }
       },
-      postmanBody = helper.convertToPmBody(ramlBody, ramlTypes, { requestParametersResolution: 'schema' }),
-      tooManyLevelsString = JSON.parse(postmanBody.body)[0].c[0].c[0].c[0].c[0].c.value;
+      postmanBody = helper.convertToPmBody(ramlBody, ramlTypes, { requestParametersResolution: 'schema' });
 
-    expect(postmanBody).to.not.equal(null);
-    expect(tooManyLevelsString).to.equal('<Error: Too many levels of nesting to fake this schema>');
+    expect(postmanBody.body.raw).to.not.include('Too many levels of nesting');
+    expect(JSON.parse(postmanBody.body.raw)).to.be.an('array');
     done();
+  });
+});
+
+describe('Recursive types', function() {
+  it('should stop expanding a recursive type without error text in any body', function(done) {
+    convertToRequests(fixture('recursiveTypes.raml'), {}, (collection, requests) => {
+      expect(_.keys(requests)).to.have.members(['POST /nodes', 'POST /parents', 'POST /links', 'POST /unions',
+        'POST /named-nodes']);
+      _.forEach(requests, (request, name) => {
+        expect(request.body.raw, name).to.not.include('Too many levels of nesting');
+        expect(() => { JSON.parse(request.body.raw); }, name).to.not.throw();
+        // Recursion used to expand into tens of kilobytes; stopping early keeps every body small
+        expect(request.body.raw.length, name).to.be.below(1000);
+      });
+      done();
+    });
+  });
+
+  it('should nest a directly recursive type one level and drop its children after that', function(done) {
+    const node = { name: '<string>', children: [{ name: '<string>' }, { name: '<string>' }] };
+
+    convertToRequests(fixture('recursiveTypes.raml'), {}, (collection, requests) => {
+      const response = _.find(collection.item, { name: '/nodes' }).response[0];
+
+      expect(JSON.parse(requests['POST /nodes'].body.raw)).to.deep.equal(node);
+      expect(JSON.parse(response.body)).to.deep.equal(node);
+      // Inheritance and unions reach the same recursion through a different route
+      expect(JSON.parse(requests['POST /named-nodes'].body.raw)).to.deep.equal(node);
+      expect(JSON.parse(requests['POST /unions'].body.raw)).to.deep.equal(node);
+      done();
+    });
+  });
+
+  it('should stop indirect and nullable recursion', function(done) {
+    convertToRequests(fixture('recursiveTypes.raml'), {}, (collection, requests) => {
+      expect(JSON.parse(requests['POST /parents'].body.raw))
+        .to.deep.equal({ id: '<string>', child: { parent: { id: '<string>', child: {} } } });
+      expect(JSON.parse(requests['POST /links'].body.raw))
+        .to.deep.equal({ value: '<string>', next: { value: '<string>' } });
+      done();
+    });
+  });
+
+  it('should generate the same bodies on every run', function(done) {
+    convertToRequests(fixture('recursiveTypes.raml'), {}, (firstCollection, firstRequests) => {
+      convertToRequests(fixture('recursiveTypes.raml'), {}, (secondCollection, secondRequests) => {
+        expect(_.mapValues(secondRequests, 'body.raw')).to.deep.equal(_.mapValues(firstRequests, 'body.raw'));
+        done();
+      });
+    });
   });
 });
 

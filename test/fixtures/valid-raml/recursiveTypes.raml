@@ -1,0 +1,51 @@
+#%RAML 1.0
+title: Recursive types
+version: v1
+mediaType: application/json
+
+types:
+  Node:
+    type: object
+    properties:
+      name: string
+      children?: Node[]
+  Parent:
+    properties:
+      id: string
+      child?: Kid
+  Kid:
+    properties:
+      parent: Parent
+  Link:
+    properties:
+      value: string
+      next?: Link | nil
+  NodeOrParent:
+    type: Node | Parent
+  NamedNode:
+    type: Node
+
+/nodes:
+  post:
+    body:
+      type: Node
+    responses:
+      200:
+        body:
+          type: Node
+/parents:
+  post:
+    body:
+      type: Parent
+/links:
+  post:
+    body:
+      type: Link
+/unions:
+  post:
+    body:
+      type: NodeOrParent
+/named-nodes:
+  post:
+    body:
+      type: NamedNode

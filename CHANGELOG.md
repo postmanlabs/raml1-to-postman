@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+-   Recursive types (e.g. a `Node` with `children?: Node[]`) no longer fill the generated body with `<Error: Too many levels of nesting to fake this schema>` strings. A type now nests at most twice inside itself, then the recursive field is left out or becomes an empty array.
+
 ## [v1.1.0] - 2026-12-03
 
 ### Changed
