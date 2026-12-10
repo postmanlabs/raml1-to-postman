@@ -263,6 +263,60 @@ describe('Multi-file RAML specs (folder input)', function () {
       });
     });
 
+    it('should use JSON Schema `const`, `example` and `examples` values, nested too, in Example mode',
+      function (done) {
+        var schema = JSON.stringify({
+          type: 'object',
+          properties: {
+            kind: { type: 'string', const: 'order' },
+            note: { type: 'string', example: 'fragile' },
+            code: { type: 'string', examples: ['A1', 'B2'] },
+            owner: { type: 'object', properties: { id: { type: 'integer', examples: [7] } } },
+            tags: { type: 'array', minItems: 1, maxItems: 1, items: { type: 'string', const: 'new' } },
+            both: { allOf: [{ type: 'object', properties: { a: { type: 'integer', examples: [1] } } }] }
+          }
+        });
+
+        convertFolder({
+          '/order.json': schema,
+          '/api.raml': rootRaml(responseOf('!include order.json'))
+        }, {}, (result, requests) => {
+          expect(result.result).to.equal(true);
+          expect(responseBody(requests['GET /things'], 200)).to.deep.equal({
+            kind: 'order',
+            note: 'fragile',
+            code: 'A1',
+            owner: { id: 7 },
+            tags: ['new'],
+            both: { a: 1 }
+          });
+          done();
+        });
+      });
+
+    it('should use JSON Schema `const` but not `examples` values in Schema mode, like RAML types', function (done) {
+      var schema = JSON.stringify({
+        type: 'object',
+        properties: {
+          kind: { type: 'string', const: 'order' },
+          code: { type: 'string', examples: ['A1'] }
+        }
+      });
+
+      convertFolder({
+        '/api.raml': rootRaml('/things:\n  post:\n    body:\n      application/json:\n        type: |\n          ' +
+          schema)
+      }, { requestParametersResolution: 'Schema' }, (result, requests) => {
+        var body;
+
+        expect(result.result).to.equal(true);
+        body = JSON.parse(requests['POST /things'].request.body.raw);
+        expect(body.kind).to.equal('order');
+        expect(body.code).to.be.a('string').and.not.equal('A1');
+        done();
+      });
+    });
+
     it('should fall back to the old behaviour for a type string that starts with `{` but is not JSON',
       function (done) {
         convertFolder({
