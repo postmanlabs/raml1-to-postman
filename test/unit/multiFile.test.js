@@ -119,7 +119,7 @@ describe('Multi-file RAML specs (folder input)', function () {
         '/api.raml': rootRaml('uses:\n  L: outer.raml\n' + responseOf('L.Outer'))
       }, {}, (result, requests) => {
         expect(result.result).to.equal(true);
-        expect(responseBody(requests['GET /things'], 200)).to.deep.equal({ child: { deep: '<boolean>' } });
+        expect(responseBody(requests['GET /things'], 200)).to.deep.equal({ child: { deep: true } });
         done();
       });
     });
@@ -131,7 +131,7 @@ describe('Multi-file RAML specs (folder input)', function () {
         files['/lib.' + extension] = PET_LIBRARY;
         convertFolder(files, {}, (result, requests) => {
           expect(result.result).to.equal(true);
-          expect(responseBody(requests['GET /things'], 200)).to.deep.equal({ code: '<integer>', message: '<string>' });
+          expect(responseBody(requests['GET /things'], 200)).to.deep.equal({ code: 1, message: 'string' });
           done();
         });
       });
@@ -177,7 +177,7 @@ describe('Multi-file RAML specs (folder input)', function () {
         '/api.raml': rootRaml('uses:\n  L: lib.raml\n' + responseOf('L.A | L.B'))
       }, {}, (result, requests) => {
         expect(result.result).to.equal(true);
-        expect(responseBody(requests['GET /things'], 200)).to.deep.equal({ a: '<string>' });
+        expect(responseBody(requests['GET /things'], 200)).to.deep.equal({ a: 'string' });
         done();
       });
     });
@@ -199,7 +199,7 @@ describe('Multi-file RAML specs (folder input)', function () {
         '/specs/api.raml': rootRaml('uses:\n  L: ../shared/lib.raml\n' + responseOf('L.Error'))
       }, {}, (result, requests) => {
         expect(result.result).to.equal(true);
-        expect(responseBody(requests['GET /things'], 200)).to.deep.equal({ code: '<integer>', message: '<string>' });
+        expect(responseBody(requests['GET /things'], 200)).to.deep.equal({ code: 1, message: 'string' });
         done();
       });
     });
@@ -212,8 +212,8 @@ describe('Multi-file RAML specs (folder input)', function () {
           '\n  post:\n    body:\n      application/json:\n        type: !include types/item.raml')
       }, {}, (result, requests) => {
         expect(result.result).to.equal(true);
-        expect(responseBody(requests['GET /things'], 200)).to.deep.equal({ code: '<integer>', message: '<string>' });
-        expect(JSON.parse(requests['POST /things'].request.body.raw)).to.deep.equal({ sku: '<string>' });
+        expect(responseBody(requests['GET /things'], 200)).to.deep.equal({ code: 1, message: 'string' });
+        expect(JSON.parse(requests['POST /things'].request.body.raw)).to.deep.equal({ sku: 'string' });
         done();
       });
     });
@@ -347,6 +347,52 @@ describe('Multi-file RAML specs (folder input)', function () {
           expect(secondRequests['POST /things'].request.body.raw).to.equal(requests['POST /things'].request.body.raw);
           done();
         });
+      });
+    });
+
+    it('should fill RAML type bodies with fixed values, but keep `<type>` labels in parameters', function (done) {
+      var item = [
+        '      application/json:',
+        '        type: object',
+        '        properties:',
+        '          id: { type: integer, minimum: 5 }',
+        '          price: number',
+        '          active: boolean',
+        '          name: { type: string, maxLength: 3 }',
+        '          status: { type: string, enum: [open, closed] }',
+        '          day: date-only',
+        '          at: datetime',
+        '          meta: object',
+        '          code: { type: integer, example: 7 }'
+      ].join('\n');
+
+      convertFolder({
+        '/api.raml': rootRaml([
+          '/things:',
+          '  post:',
+          '    headers:',
+          '      X-Count: integer',
+          '    queryParameters:',
+          '      page: integer',
+          '    body:',
+          item,
+          '    responses:',
+          '      200:',
+          '        body:',
+          item.replace(/^ {6}/gm, '          ')
+        ].join('\n'))
+      }, {}, (result, requests) => {
+        var request = requests['POST /things'].request,
+          body = { id: 5, price: 1.5, active: true, name: 'str', status: 'open', day: '2024-01-01',
+            at: '2024-01-01T12:00:00Z', meta: {} };
+
+        expect(result.result).to.equal(true);
+        // Requests default to Schema mode and responses to Example mode, where the author's `example` wins
+        expect(JSON.parse(request.body.raw)).to.deep.equal(_.assign({ code: 1 }, body));
+        expect(responseBody(requests['POST /things'], 200)).to.deep.equal(_.assign({ code: 7 }, body));
+        expect(_.find(request.header, { key: 'X-Count' }).value).to.equal('<integer>');
+        expect(_.find(request.url.query, { key: 'page' }).value).to.equal('<integer>');
+        done();
       });
     });
 
