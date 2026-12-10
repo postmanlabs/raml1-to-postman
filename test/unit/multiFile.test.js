@@ -311,8 +311,81 @@ describe('Multi-file RAML specs (folder input)', function () {
 
         expect(result.result).to.equal(true);
         body = JSON.parse(requests['POST /things'].request.body.raw);
-        expect(body.kind).to.equal('order');
-        expect(body.code).to.be.a('string').and.not.equal('A1');
+        expect(body).to.deep.equal({ kind: 'order', code: 'string' });
+        done();
+      });
+    });
+
+    it('should fill JSON Schema scalars with fixed values of their type, the same on every run', function (done) {
+      var schema = JSON.stringify({
+          type: 'object',
+          properties: {
+            id: { type: 'integer' },
+            price: { type: 'number' },
+            active: { type: 'boolean' },
+            name: { type: 'string' },
+            note: { type: ['string', 'null'] },
+            status: { type: 'string', enum: ['open', 'closed'] },
+            tags: { type: 'array', items: { type: 'string' } }
+          }
+        }),
+        files = {
+          '/order.json': schema,
+          '/api.raml': rootRaml(responseOf('!include order.json') +
+            '\n  post:\n    body:\n      application/json:\n        type: !include order.json')
+        },
+        expected = {
+          id: 1, price: 1.5, active: true, name: 'string', note: 'string', status: 'open', tags: ['string', 'string']
+        };
+
+      convertFolder(files, {}, (result, requests) => {
+        expect(result.result).to.equal(true);
+        expect(responseBody(requests['GET /things'], 200)).to.deep.equal(expected);
+        expect(JSON.parse(requests['POST /things'].request.body.raw)).to.deep.equal(expected);
+
+        convertFolder(files, {}, (secondResult, secondRequests) => {
+          expect(secondRequests['POST /things'].request.body.raw).to.equal(requests['POST /things'].request.body.raw);
+          done();
+        });
+      });
+    });
+
+    it('should keep fixed JSON Schema values within their bounds, formats and lengths', function (done) {
+      var schema = JSON.stringify({
+        type: 'object',
+        properties: {
+          atLeast: { type: 'integer', minimum: 5 },
+          atMost: { type: 'integer', maximum: -3 },
+          aboveDraft4: { type: 'integer', minimum: 1, exclusiveMinimum: true },
+          aboveDraft6: { type: 'number', exclusiveMinimum: 10 },
+          step: { type: 'number', minimum: 2, multipleOf: 0.7 },
+          short: { type: 'string', maxLength: 3 },
+          long: { type: 'string', minLength: 10 },
+          createdAt: { type: 'string', format: 'date-time' },
+          email: { type: 'string', format: 'email' },
+          one: { type: 'array', maxItems: 1, items: { type: 'integer' } },
+          given: { type: 'integer', default: 42 }
+        }
+      });
+
+      convertFolder({
+        '/order.json': schema,
+        '/api.raml': rootRaml(responseOf('!include order.json'))
+      }, {}, (result, requests) => {
+        expect(result.result).to.equal(true);
+        expect(responseBody(requests['GET /things'], 200)).to.deep.equal({
+          atLeast: 5,
+          atMost: -3,
+          aboveDraft4: 2,
+          aboveDraft6: 11,
+          step: 2.1,
+          short: 'str',
+          long: 'stringstri',
+          createdAt: '2024-01-01T12:00:00Z',
+          email: 'user@example.com',
+          one: [1],
+          given: 42
+        });
         done();
       });
     });
