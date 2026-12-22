@@ -395,7 +395,7 @@ describe('helper functions', function() {
             properties: { amount: { type: ['number'] }, vendorName: { type: ['string'] } }
           }
         },
-        expectedBody = { amount: '<number>', vendorName: '<string>' },
+        expectedBody = { amount: 1.5, vendorName: 'string' },
         postmanBody = JSON.parse(helper.convertToPmBody(
           ramlBody, types, { requestParametersResolution: 'schema' }
         ).body);
